@@ -35,7 +35,7 @@
     transform: scale(0.6);
     transition: opacity 0.15s ease, transform 0.15s ease;
   }
-  .toggle-wrap input:checked ~ .check-icon {
+  .toggle-wrap input:checked ~ span .check-icon {
     opacity: 1;
     animation: check-pop 0.25s ease-out;
   }

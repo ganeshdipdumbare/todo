@@ -18,6 +18,7 @@ const els = {
   toastTemplate: document.getElementById('toast-template'),
   themeToggle: document.getElementById('theme-toggle'),
   progress: document.getElementById('progress'),
+  progressBar: document.getElementById('progress-bar'),
   progressLabel: document.getElementById('progress-label'),
   progressPercent: document.getElementById('progress-percent'),
   progressFill: document.getElementById('progress-fill'),
@@ -45,11 +46,35 @@ async function request(url, options) {
 
 // --- UI helpers ------------------------------------------------------------
 
-const TOAST_ICONS = {
-  success:
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>',
-  error:
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>',
+// Build icon nodes via the SVG DOM API (rather than innerHTML) so no
+// HTML-string parsing of any kind touches the page, even for these
+// fixed, non-user-controlled icons.
+function buildSvgIcon(paths) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('class', 'h-5 w-5');
+  for (const [tag, attrs] of paths) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+    svg.appendChild(el);
+  }
+  return svg;
+}
+
+const TOAST_ICON_NODES = {
+  success: buildSvgIcon([
+    ['path', { d: 'M9 12l2 2 4-4' }],
+    ['circle', { cx: '12', cy: '12', r: '9' }],
+  ]),
+  error: buildSvgIcon([
+    ['circle', { cx: '12', cy: '12', r: '9' }],
+    ['path', { d: 'M12 8v5M12 16.5v.5' }],
+  ]),
 };
 
 const TOAST_STYLES = {
@@ -63,7 +88,7 @@ function showToast(type, message) {
   const node = els.toastTemplate.content.firstElementChild.cloneNode(true);
   node.classList.add('animate-toast-in');
   TOAST_STYLES[type].split(' ').forEach((c) => node.classList.add(c));
-  node.querySelector('.toast-icon').innerHTML = TOAST_ICONS[type];
+  node.querySelector('.toast-icon').replaceChildren(TOAST_ICON_NODES[type].cloneNode(true));
   node.querySelector('.toast-text').textContent = message;
   els.toasts.appendChild(node);
 
@@ -107,6 +132,12 @@ function updateCount() {
 
   // Progress indicator: "N of M done" + animated bar.
   els.progress.classList.toggle('hidden', total === 0);
+
+  // Keep ARIA attributes in sync so assistive technologies can announce progress.
+  els.progressBar.setAttribute('aria-valuemin', '0');
+  els.progressBar.setAttribute('aria-valuemax', String(total));
+  els.progressBar.setAttribute('aria-valuenow', String(completed));
+
   if (total > 0) {
     const percent = Math.round((completed / total) * 100);
     els.progressLabel.textContent = `${completed} of ${total} done`;
@@ -258,7 +289,7 @@ async function commitEdit(todo, editInput) {
 async function deleteTodo(todo, node) {
   try {
     await request(`${API}/${todo.id}`, { method: 'DELETE' });
-    node.classList.add('todo-leave');
+    node.classList.add('animate-todo-leave');
     setTimeout(() => {
       todos = todos.filter((t) => t.id !== todo.id);
       render();
@@ -280,6 +311,15 @@ els.filters.addEventListener('click', (e) => {
   if (!btn) return;
   filter = btn.dataset.filter;
   render();
+});
+
+els.themeToggle.addEventListener('click', () => {
+  const isDark = document.documentElement.classList.toggle('dark');
+  try {
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  } catch (_) {
+    /* localStorage may be unavailable (e.g. private mode); theme still applies for this session */
+  }
 });
 
 loadTodos();

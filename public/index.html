@@ -84,7 +84,7 @@
           >
             <!-- Sun (shown in dark mode) -->
             <svg
-              class="icon-sun hidden h-5 w-5"
+              class="icon-sun hidden h-5 w-5 dark:block"
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
               fill="none"
@@ -100,7 +100,7 @@
             </svg>
             <!-- Moon (shown in light mode) -->
             <svg
-              class="icon-moon h-5 w-5"
+              class="icon-moon h-5 w-5 dark:hidden"
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
               fill="none"
@@ -163,9 +163,13 @@
             <span id="progress-percent" class="text-accent-600 dark:text-accent-300"></span>
           </div>
           <div
+            id="progress-bar"
             class="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
             role="progressbar"
             aria-label="Completed todos"
+            aria-valuemin="0"
+            aria-valuemax="0"
+            aria-valuenow="0"
           >
             <div
               id="progress-fill"
