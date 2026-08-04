@@ -11,15 +11,20 @@ const els = {
   loading: document.getElementById('loading'),
   empty: document.getElementById('empty'),
   emptyText: document.getElementById('empty-text'),
-  error: document.getElementById('error'),
   count: document.getElementById('count'),
   filters: document.getElementById('filters'),
   template: document.getElementById('todo-template'),
+  toasts: document.getElementById('toasts'),
+  toastTemplate: document.getElementById('toast-template'),
+  themeToggle: document.getElementById('theme-toggle'),
+  progress: document.getElementById('progress'),
+  progressLabel: document.getElementById('progress-label'),
+  progressPercent: document.getElementById('progress-percent'),
+  progressFill: document.getElementById('progress-fill'),
 };
 
 let todos = [];
 let filter = 'all';
-let errorTimer = null;
 
 // --- API helpers -----------------------------------------------------------
 
@@ -40,11 +45,42 @@ async function request(url, options) {
 
 // --- UI helpers ------------------------------------------------------------
 
+const TOAST_ICONS = {
+  success:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>',
+  error:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>',
+};
+
+const TOAST_STYLES = {
+  success:
+    'bg-success-50 text-success-600 border border-success-100 dark:bg-success-500/15 dark:text-success-500 dark:border-success-500/20',
+  error:
+    'bg-danger-50 text-danger-600 border border-danger-100 dark:bg-danger-500/15 dark:text-danger-500 dark:border-danger-500/20',
+};
+
+function showToast(type, message) {
+  const node = els.toastTemplate.content.firstElementChild.cloneNode(true);
+  node.classList.add('animate-toast-in');
+  TOAST_STYLES[type].split(' ').forEach((c) => node.classList.add(c));
+  node.querySelector('.toast-icon').innerHTML = TOAST_ICONS[type];
+  node.querySelector('.toast-text').textContent = message;
+  els.toasts.appendChild(node);
+
+  const remove = () => {
+    node.classList.remove('animate-toast-in');
+    node.classList.add('animate-toast-out');
+    setTimeout(() => node.remove(), 200);
+  };
+  setTimeout(remove, type === 'error' ? 4000 : 2500);
+}
+
 function showError(message) {
-  els.error.textContent = message;
-  els.error.classList.remove('hidden');
-  clearTimeout(errorTimer);
-  errorTimer = setTimeout(() => els.error.classList.add('hidden'), 4000);
+  showToast('error', message);
+}
+
+function showSuccess(message) {
+  showToast('success', message);
 }
 
 function setLoading(isLoading) {
@@ -64,17 +100,31 @@ function visibleTodos() {
 }
 
 function updateCount() {
-  const remaining = todos.filter((t) => !t.completed).length;
+  const total = todos.length;
+  const completed = todos.filter((t) => t.completed).length;
+  const remaining = total - completed;
   els.count.textContent = `${remaining} item${remaining === 1 ? '' : 's'} left`;
+
+  // Progress indicator: "N of M done" + animated bar.
+  els.progress.classList.toggle('hidden', total === 0);
+  if (total > 0) {
+    const percent = Math.round((completed / total) * 100);
+    els.progressLabel.textContent = `${completed} of ${total} done`;
+    els.progressPercent.textContent = `${percent}%`;
+    els.progressFill.style.width = `${percent}%`;
+  }
 }
 
 function updateFilterButtons() {
   els.filters.querySelectorAll('.filter-btn').forEach((btn) => {
     const isActive = btn.dataset.filter === filter;
     btn.classList.toggle('bg-white', isActive);
-    btn.classList.toggle('text-indigo-600', isActive);
+    btn.classList.toggle('dark:bg-slate-700', isActive);
+    btn.classList.toggle('text-accent-600', isActive);
+    btn.classList.toggle('dark:text-accent-300', isActive);
     btn.classList.toggle('shadow-sm', isActive);
     btn.classList.toggle('text-slate-500', !isActive);
+    btn.classList.toggle('dark:text-slate-400', !isActive);
   });
 }
 
@@ -98,6 +148,7 @@ function render() {
 function renderItem(todo) {
   const node = els.template.content.firstElementChild.cloneNode(true);
   node.dataset.id = todo.id;
+  node.classList.add('animate-todo-enter');
 
   const checkbox = node.querySelector('.toggle');
   const text = node.querySelector('.text-content');
@@ -108,7 +159,7 @@ function renderItem(todo) {
   checkbox.checked = todo.completed;
   text.textContent = todo.text;
   if (todo.completed) {
-    text.classList.add('line-through', 'text-slate-400');
+    text.classList.add('line-through', 'text-slate-400', 'dark:text-slate-500');
   }
 
   checkbox.addEventListener('change', () => toggleTodo(todo));

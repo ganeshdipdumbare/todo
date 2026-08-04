@@ -2,34 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  /* Smooth theme transitions when the dark class flips on <html>. */
+  body {
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+}
+
+@layer components {
+  /* Richer layered background: soft radial "mesh" blobs over a base gradient. */
+  .app-bg {
+    background-color: #eef1f8;
+    background-image:
+      radial-gradient(at 12% 18%, rgb(196 181 253 / 0.55) 0px, transparent 55%),
+      radial-gradient(at 88% 12%, rgb(147 197 253 / 0.45) 0px, transparent 50%),
+      radial-gradient(at 78% 88%, rgb(196 181 253 / 0.4) 0px, transparent 55%);
+    background-attachment: fixed;
+  }
+  .dark .app-bg {
+    background-color: #0b1020;
+    background-image:
+      radial-gradient(at 12% 18%, rgb(124 58 237 / 0.35) 0px, transparent 55%),
+      radial-gradient(at 88% 12%, rgb(37 99 235 / 0.3) 0px, transparent 50%),
+      radial-gradient(at 78% 88%, rgb(124 58 237 / 0.28) 0px, transparent 55%);
+  }
+}
+
 @layer utilities {
-  /* Smoothly fade + slide items as they enter/leave the list. */
-  .todo-enter {
-    animation: todo-enter 0.2s ease-out;
+  /* Animated check icon inside the custom checkbox. */
+  .check-icon {
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 0.15s ease, transform 0.15s ease;
   }
-  .todo-leave {
-    animation: todo-leave 0.2s ease-in forwards;
+  .toggle-wrap input:checked ~ .check-icon {
+    opacity: 1;
+    animation: check-pop 0.25s ease-out;
+  }
+
+  /* Progress bar fill grows smoothly as todos are completed. */
+  .progress-fill {
+    transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
-@keyframes todo-enter {
-  from {
+/* Keyframes are also declared in tailwind.config.js for utility animations;
+   kept here so hand-written classes above resolve without the JIT. */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.6);
     opacity: 0;
-    transform: translateY(-4px);
   }
-  to {
+  60% {
+    transform: scale(1.15);
     opacity: 1;
-    transform: translateY(0);
   }
-}
-
-@keyframes todo-leave {
-  from {
+  100% {
+    transform: scale(1);
     opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(12px);
   }
 }
