@@ -245,6 +245,7 @@ async function addTodo(textValue) {
     todos.unshift(todo);
     els.input.value = '';
     render();
+    showSuccess('Todo added.');
   } catch (err) {
     showError(err.message);
   }
@@ -255,6 +256,7 @@ async function toggleTodo(todo) {
     const updated = await request(`${API}/${todo.id}/toggle`, { method: 'PATCH' });
     Object.assign(todo, updated);
     render();
+    showSuccess(updated.completed ? 'Todo completed.' : 'Todo marked active.');
   } catch (err) {
     showError(err.message);
   }
@@ -279,6 +281,7 @@ async function commitEdit(todo, editInput) {
       body: JSON.stringify({ text: value }),
     });
     Object.assign(todo, updated);
+    showSuccess('Todo updated.');
   } catch (err) {
     showError(err.message);
   } finally {
@@ -294,6 +297,7 @@ async function deleteTodo(todo, node) {
       todos = todos.filter((t) => t.id !== todo.id);
       render();
     }, 180);
+    showSuccess('Todo deleted.');
   } catch (err) {
     showError(err.message);
   }

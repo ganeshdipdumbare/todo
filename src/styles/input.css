@@ -37,28 +37,12 @@
   }
   .toggle-wrap input:checked ~ span .check-icon {
     opacity: 1;
-    animation: check-pop 0.25s ease-out;
+    /* Single source of truth: keyframes/timing live only in tailwind.config.js. */
+    @apply animate-check-pop;
   }
 
   /* Progress bar fill grows smoothly as todos are completed. */
   .progress-fill {
     transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-}
-
-/* Keyframes are also declared in tailwind.config.js for utility animations;
-   kept here so hand-written classes above resolve without the JIT. */
-@keyframes check-pop {
-  0% {
-    transform: scale(0.6);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(1.15);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
   }
 }
