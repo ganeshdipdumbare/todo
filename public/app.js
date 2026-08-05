@@ -11,15 +11,21 @@ const els = {
   loading: document.getElementById('loading'),
   empty: document.getElementById('empty'),
   emptyText: document.getElementById('empty-text'),
-  error: document.getElementById('error'),
   count: document.getElementById('count'),
   filters: document.getElementById('filters'),
   template: document.getElementById('todo-template'),
+  toasts: document.getElementById('toasts'),
+  toastTemplate: document.getElementById('toast-template'),
+  themeToggle: document.getElementById('theme-toggle'),
+  progress: document.getElementById('progress'),
+  progressLabel: document.getElementById('progress-label'),
+  progressPercent: document.getElementById('progress-percent'),
+  progressTrack: document.getElementById('progress-track'),
+  progressBar: document.getElementById('progress-bar'),
 };
 
 let todos = [];
 let filter = 'all';
-let errorTimer = null;
 
 // --- API helpers -----------------------------------------------------------
 
@@ -40,11 +46,35 @@ async function request(url, options) {
 
 // --- UI helpers ------------------------------------------------------------
 
-function showError(message) {
-  els.error.textContent = message;
-  els.error.classList.remove('hidden');
-  clearTimeout(errorTimer);
-  errorTimer = setTimeout(() => els.error.classList.add('hidden'), 4000);
+// Toast-style transient notification. `type` is 'success' or 'error'.
+function showToast(message, type = 'error') {
+  if (!els.toastTemplate) return;
+  const toast = els.toastTemplate.content.firstElementChild.cloneNode(true);
+  const messageEl = toast.querySelector('.toast-message');
+  const successIcon = toast.querySelector('.toast-icon-success');
+  const errorIcon = toast.querySelector('.toast-icon-error');
+
+  messageEl.textContent = message;
+  if (type === 'success') {
+    successIcon.classList.remove('hidden');
+    toast.setAttribute('role', 'status');
+  } else {
+    errorIcon.classList.remove('hidden');
+    toast.setAttribute('role', 'alert');
+  }
+
+  toast.classList.add('animate-toast-in');
+  els.toasts.appendChild(toast);
+
+  const dismiss = () => {
+    toast.classList.remove('animate-toast-in');
+    toast.classList.add('animate-toast-out');
+    toast.addEventListener('animationend', () => toast.remove(), { once: true });
+    // Fallback in case the animation is disabled (reduced motion).
+    setTimeout(() => toast.remove(), 400);
+  };
+
+  setTimeout(dismiss, 4000);
 }
 
 function setLoading(isLoading) {
@@ -64,17 +94,31 @@ function visibleTodos() {
 }
 
 function updateCount() {
-  const remaining = todos.filter((t) => !t.completed).length;
+  const total = todos.length;
+  const done = todos.filter((t) => t.completed).length;
+  const remaining = total - done;
+
   els.count.textContent = `${remaining} item${remaining === 1 ? '' : 's'} left`;
+
+  // Progress bar: hidden when there are no todos at all.
+  els.progress.classList.toggle('hidden', total === 0);
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+  els.progressLabel.textContent = `${done} of ${total} done`;
+  els.progressPercent.textContent = `${percent}%`;
+  els.progressBar.style.width = `${percent}%`;
+  els.progressTrack.setAttribute('aria-valuenow', String(percent));
 }
 
 function updateFilterButtons() {
   els.filters.querySelectorAll('.filter-btn').forEach((btn) => {
     const isActive = btn.dataset.filter === filter;
     btn.classList.toggle('bg-white', isActive);
-    btn.classList.toggle('text-indigo-600', isActive);
+    btn.classList.toggle('text-accent-600', isActive);
     btn.classList.toggle('shadow-sm', isActive);
+    btn.classList.toggle('dark:bg-slate-700', isActive);
+    btn.classList.toggle('dark:text-accent-300', isActive);
     btn.classList.toggle('text-slate-500', !isActive);
+    btn.classList.toggle('dark:text-slate-400', !isActive);
   });
 }
 
@@ -100,6 +144,7 @@ function renderItem(todo) {
   node.dataset.id = todo.id;
 
   const checkbox = node.querySelector('.toggle');
+  const checkIcon = node.querySelector('.check-icon');
   const text = node.querySelector('.text-content');
   const editInput = node.querySelector('.edit-input');
   const editBtn = node.querySelector('.edit-btn');
@@ -108,10 +153,19 @@ function renderItem(todo) {
   checkbox.checked = todo.completed;
   text.textContent = todo.text;
   if (todo.completed) {
-    text.classList.add('line-through', 'text-slate-400');
+    text.classList.add('line-through', 'text-slate-400', 'dark:text-slate-500');
   }
 
-  checkbox.addEventListener('change', () => toggleTodo(todo));
+  checkbox.addEventListener('change', () => {
+    // Play the pop animation when checking the box.
+    if (checkbox.checked && checkIcon) {
+      checkIcon.classList.remove('animate-check-pop');
+      // Force reflow so the animation can replay.
+      void checkIcon.offsetWidth;
+      checkIcon.classList.add('animate-check-pop');
+    }
+    toggleTodo(todo);
+  });
   deleteBtn.addEventListener('click', () => deleteTodo(todo, node));
 
   // Editing: click the pencil or double-click the text.
@@ -145,7 +199,7 @@ async function loadTodos() {
     todos = await request(API);
     render();
   } catch (err) {
-    showError(err.message);
+    showToast(err.message, 'error');
   } finally {
     setLoading(false);
   }
@@ -164,7 +218,7 @@ async function addTodo(textValue) {
     els.input.value = '';
     render();
   } catch (err) {
-    showError(err.message);
+    showToast(err.message, 'error');
   }
 }
 
@@ -174,7 +228,7 @@ async function toggleTodo(todo) {
     Object.assign(todo, updated);
     render();
   } catch (err) {
-    showError(err.message);
+    showToast(err.message, 'error');
   }
 }
 
@@ -198,7 +252,7 @@ async function commitEdit(todo, editInput) {
     });
     Object.assign(todo, updated);
   } catch (err) {
-    showError(err.message);
+    showToast(err.message, 'error');
   } finally {
     render();
   }
@@ -207,13 +261,26 @@ async function commitEdit(todo, editInput) {
 async function deleteTodo(todo, node) {
   try {
     await request(`${API}/${todo.id}`, { method: 'DELETE' });
+    node.classList.remove('todo-enter');
     node.classList.add('todo-leave');
     setTimeout(() => {
       todos = todos.filter((t) => t.id !== todo.id);
       render();
     }, 180);
   } catch (err) {
-    showError(err.message);
+    showToast(err.message, 'error');
+  }
+}
+
+// --- Theme -----------------------------------------------------------------
+
+function toggleTheme() {
+  const root = document.documentElement;
+  const isDark = root.classList.toggle('dark');
+  try {
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  } catch (_) {
+    /* ignore storage errors */
   }
 }
 
@@ -230,5 +297,9 @@ els.filters.addEventListener('click', (e) => {
   filter = btn.dataset.filter;
   render();
 });
+
+if (els.themeToggle) {
+  els.themeToggle.addEventListener('click', toggleTheme);
+}
 
 loadTodos();

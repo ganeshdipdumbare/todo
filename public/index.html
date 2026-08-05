@@ -3,29 +3,129 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Todo</title>
+    <title>Tasky — Todo</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#4f46e5" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <!-- Apply the saved / preferred theme before paint to avoid a flash. -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('theme');
+          var prefersDark =
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {
+          /* ignore */
+        }
+      })();
+    </script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body class="min-h-screen bg-gradient-to-br from-slate-100 to-slate-200 font-sans text-slate-800">
+  <body
+    class="relative min-h-screen overflow-x-hidden bg-slate-50 font-sans text-slate-800 transition-colors duration-300 dark:bg-slate-950 dark:text-slate-200"
+  >
+    <!-- Decorative gradient / mesh background -->
+    <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+      <div
+        class="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-accent-300/40 blur-3xl animate-bg-drift dark:bg-accent-600/20"
+      ></div>
+      <div
+        class="absolute -right-24 top-24 h-80 w-80 rounded-full bg-fuchsia-300/30 blur-3xl animate-bg-drift dark:bg-fuchsia-700/20"
+        style="animation-delay: -6s"
+      ></div>
+      <div
+        class="absolute bottom-0 left-1/3 h-96 w-96 rounded-full bg-sky-300/30 blur-3xl animate-bg-drift dark:bg-sky-800/20"
+        style="animation-delay: -12s"
+      ></div>
+    </div>
+
     <main class="mx-auto flex min-h-screen w-full max-w-xl flex-col px-4 py-8 sm:py-12">
       <!-- Header -->
-      <header class="mb-6 text-center">
-        <h1 class="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-          ✅ Todo
-        </h1>
-        <p class="mt-2 text-sm text-slate-500">
-          A simple, beautiful todo app built with Node.js and Tailwind CSS.
-        </p>
+      <header class="mb-8 flex items-start justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent-400 to-accent-600 text-white shadow-glow"
+          >
+            <!-- check-circle icon -->
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="h-6 w-6"
+            >
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <path d="m9 11 3 3L22 4" />
+            </svg>
+          </span>
+          <div>
+            <h1
+              class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white"
+            >
+              Tasky
+            </h1>
+            <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+              Stay organized, beautifully.
+            </p>
+          </div>
+        </div>
+
+        <!-- Dark-mode toggle -->
+        <button
+          id="theme-toggle"
+          type="button"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white/70 text-slate-500 backdrop-blur transition hover:text-accent-600 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-300 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:text-accent-300"
+          title="Toggle theme"
+          aria-label="Toggle dark mode"
+        >
+          <!-- sun icon (shown in dark mode) -->
+          <svg
+            class="hidden h-5 w-5 dark:block"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+            />
+          </svg>
+          <!-- moon icon (shown in light mode) -->
+          <svg
+            class="block h-5 w-5 dark:hidden"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
       </header>
 
       <!-- Card -->
-      <section class="rounded-2xl bg-white p-4 shadow-xl shadow-slate-300/40 sm:p-6">
+      <section
+        class="rounded-3xl border border-white/60 bg-white/80 p-4 shadow-card backdrop-blur-xl sm:p-6 dark:border-slate-800 dark:bg-slate-900/70"
+      >
         <!-- Add form -->
         <form id="add-form" class="flex gap-2">
           <input
@@ -34,89 +134,244 @@
             name="text"
             autocomplete="off"
             placeholder="What needs to be done?"
-            class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+            class="w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-accent-500 focus:ring-2 focus:ring-accent-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:ring-accent-900"
           />
           <button
             type="submit"
-            class="shrink-0 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-300 active:scale-95"
+            class="flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent-500 to-accent-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:from-accent-600 hover:to-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-300 active:scale-95"
           >
-            Add
+            <!-- plus icon -->
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="h-4 w-4"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span class="hidden sm:inline">Add</span>
           </button>
         </form>
 
+        <!-- Progress -->
+        <div id="progress" class="mt-5 hidden">
+          <div class="mb-1.5 flex items-center justify-between text-xs font-medium">
+            <span class="text-slate-500 dark:text-slate-400" id="progress-label">0 of 0 done</span>
+            <span class="text-accent-600 dark:text-accent-300" id="progress-percent">0%</span>
+          </div>
+          <div
+            class="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            id="progress-track"
+          >
+            <div
+              id="progress-bar"
+              class="progress-fill h-full rounded-full bg-gradient-to-r from-accent-400 to-accent-600"
+              style="width: 0%"
+            ></div>
+          </div>
+        </div>
+
         <!-- Filters -->
-        <div class="mt-4 flex items-center justify-between">
-          <div id="filters" class="inline-flex rounded-lg bg-slate-100 p-1 text-sm">
-            <button data-filter="all" class="filter-btn rounded-md px-3 py-1 font-medium transition">
+        <div class="mt-5 flex items-center justify-between">
+          <div
+            id="filters"
+            class="inline-flex rounded-xl bg-slate-100 p-1 text-sm dark:bg-slate-800"
+          >
+            <button
+              data-filter="all"
+              class="filter-btn rounded-lg px-3 py-1 font-medium text-slate-500 transition dark:text-slate-400"
+            >
               All
             </button>
-            <button data-filter="active" class="filter-btn rounded-md px-3 py-1 font-medium transition">
+            <button
+              data-filter="active"
+              class="filter-btn rounded-lg px-3 py-1 font-medium text-slate-500 transition dark:text-slate-400"
+            >
               Active
             </button>
-            <button data-filter="completed" class="filter-btn rounded-md px-3 py-1 font-medium transition">
+            <button
+              data-filter="completed"
+              class="filter-btn rounded-lg px-3 py-1 font-medium text-slate-500 transition dark:text-slate-400"
+            >
               Completed
             </button>
           </div>
-          <span id="count" class="text-xs font-medium text-slate-400"></span>
+          <span id="count" class="text-xs font-medium text-slate-400 dark:text-slate-500"></span>
         </div>
 
-        <!-- Error banner -->
-        <div
-          id="error"
-          class="mt-4 hidden rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700"
-          role="alert"
-        ></div>
-
         <!-- Loading state -->
-        <div id="loading" class="mt-8 flex flex-col items-center gap-3 py-6 text-slate-400">
-          <span class="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-indigo-500"></span>
+        <div
+          id="loading"
+          class="mt-8 flex flex-col items-center gap-3 py-6 text-slate-400 dark:text-slate-500"
+        >
+          <span
+            class="h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-accent-500 dark:border-slate-700 dark:border-t-accent-400"
+          ></span>
           <span class="text-sm">Loading todos…</span>
         </div>
 
         <!-- Empty state -->
-        <div id="empty" class="mt-6 hidden py-10 text-center text-slate-400">
-          <p class="text-4xl">🗒️</p>
-          <p class="mt-3 text-sm" id="empty-text">Nothing here yet. Add your first todo!</p>
+        <div id="empty" class="mt-6 hidden py-12 text-center">
+          <span
+            class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-accent-50 text-accent-500 dark:bg-slate-800 dark:text-accent-300"
+          >
+            <!-- clipboard-list illustration -->
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="h-8 w-8"
+            >
+              <rect x="8" y="2" width="8" height="4" rx="1" />
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+              <path d="M9 12h6M9 16h4" />
+            </svg>
+          </span>
+          <p class="mt-4 text-sm text-slate-500 dark:text-slate-400" id="empty-text">
+            Nothing here yet. Add your first todo!
+          </p>
         </div>
 
         <!-- List -->
         <ul id="todo-list" class="mt-4 space-y-2"></ul>
       </section>
 
-      <footer class="mt-6 text-center text-xs text-slate-400">
+      <footer class="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
         Built with Node.js, Express &amp; Tailwind CSS.
       </footer>
     </main>
 
+    <!-- Toast container -->
+    <div
+      id="toasts"
+      class="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4 sm:bottom-6"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+
     <!-- Template for a single todo item -->
     <template id="todo-template">
       <li
-        class="todo-enter group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 transition hover:border-slate-300 hover:shadow-sm"
+        class="todo-enter group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-3 py-2.5 transition hover:border-accent-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-800/60 dark:hover:border-accent-700"
       >
-        <input
-          type="checkbox"
-          class="toggle h-5 w-5 shrink-0 cursor-pointer rounded border-slate-300 text-indigo-600 focus:ring-indigo-400"
-        />
-        <span class="text-content flex-1 cursor-pointer text-sm text-slate-700 transition"></span>
+        <label class="checkbox relative flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center">
+          <input
+            type="checkbox"
+            class="toggle peer h-5 w-5 cursor-pointer appearance-none rounded-md border-2 border-slate-300 transition checked:border-accent-600 checked:bg-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-300 dark:border-slate-600 dark:checked:border-accent-500 dark:checked:bg-accent-500"
+          />
+          <!-- check mark -->
+          <svg
+            class="check-icon pointer-events-none absolute h-3.5 w-3.5 scale-0 text-white opacity-0 transition peer-checked:scale-100 peer-checked:opacity-100"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        </label>
+        <span
+          class="text-content flex-1 cursor-pointer text-sm text-slate-700 transition dark:text-slate-200"
+        ></span>
         <input
           type="text"
-          class="edit-input hidden flex-1 rounded-md border border-indigo-300 px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-indigo-200"
+          class="edit-input hidden flex-1 rounded-lg border border-accent-300 bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-accent-200 dark:border-accent-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-accent-900"
         />
         <button
-          class="edit-btn shrink-0 rounded-md p-1.5 text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-indigo-600 focus:opacity-100 group-hover:opacity-100"
+          class="edit-btn shrink-0 rounded-lg p-1.5 text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-accent-600 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-slate-700 dark:hover:text-accent-300"
           title="Edit"
           aria-label="Edit todo"
         >
-          ✏️
+          <!-- pencil icon -->
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="h-4 w-4"
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
         </button>
         <button
-          class="delete-btn shrink-0 rounded-md p-1.5 text-slate-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
+          class="delete-btn shrink-0 rounded-lg p-1.5 text-slate-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-red-950 dark:hover:text-red-400"
           title="Delete"
           aria-label="Delete todo"
         >
-          🗑️
+          <!-- trash icon -->
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="h-4 w-4"
+          >
+            <path d="M3 6h18" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            <path d="M10 11v6M14 11v6" />
+          </svg>
         </button>
       </li>
+    </template>
+
+    <!-- Template for a toast notification -->
+    <template id="toast-template">
+      <div
+        class="toast pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 text-sm shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-800/95"
+        role="status"
+      >
+        <!-- success icon -->
+        <svg
+          class="toast-icon-success hidden h-5 w-5 shrink-0 text-emerald-500"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+          <path d="m9 11 3 3L22 4" />
+        </svg>
+        <!-- error icon -->
+        <svg
+          class="toast-icon-error hidden h-5 w-5 shrink-0 text-red-500"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 8v4m0 4h.01" />
+        </svg>
+        <span class="toast-message flex-1 text-slate-700 dark:text-slate-200"></span>
+      </div>
     </template>
 
     <script src="/app.js"></script>

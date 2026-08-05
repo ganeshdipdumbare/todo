@@ -10,6 +10,10 @@
   .todo-leave {
     animation: todo-leave 0.2s ease-in forwards;
   }
+  /* Animate the progress-bar fill as completion changes. */
+  .progress-fill {
+    transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 
 @keyframes todo-enter {
@@ -31,5 +35,20 @@
   to {
     opacity: 0;
     transform: translateX(12px);
+  }
+}
+
+/* Respect users who prefer reduced motion: drop non-essential animation. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .progress-fill {
+    transition: none !important;
   }
 }
