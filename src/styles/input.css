@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  /* Softer default scroll + selection colours to match the accent palette. */
+  ::selection {
+    background-color: rgba(99, 102, 241, 0.25);
+  }
+}
+
 @layer utilities {
   /* Smoothly fade + slide items as they enter/leave the list. */
   .todo-enter {
@@ -9,6 +16,17 @@
   }
   .todo-leave {
     animation: todo-leave 0.2s ease-in forwards;
+  }
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
 }
 
