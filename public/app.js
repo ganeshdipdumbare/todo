@@ -3,6 +3,7 @@
 // Simple vanilla-JS frontend talking to the REST API in src/routes/todos.js.
 
 const API = '/api/todos';
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const els = {
   form: document.getElementById('add-form'),
@@ -11,15 +12,20 @@ const els = {
   loading: document.getElementById('loading'),
   empty: document.getElementById('empty'),
   emptyText: document.getElementById('empty-text'),
-  error: document.getElementById('error'),
   count: document.getElementById('count'),
   filters: document.getElementById('filters'),
   template: document.getElementById('todo-template'),
+  toasts: document.getElementById('toasts'),
+  toastTemplate: document.getElementById('toast-template'),
+  themeToggle: document.getElementById('theme-toggle'),
+  progress: document.getElementById('progress'),
+  progressBar: document.getElementById('progress-bar'),
+  progressLabel: document.getElementById('progress-label'),
+  progressPercent: document.getElementById('progress-percent'),
 };
 
 let todos = [];
 let filter = 'all';
-let errorTimer = null;
 
 // --- API helpers -----------------------------------------------------------
 
@@ -38,14 +44,69 @@ async function request(url, options) {
   return res.status === 204 ? null : res.json();
 }
 
-// --- UI helpers ------------------------------------------------------------
+// --- Toasts ----------------------------------------------------------------
+
+// Draw an inline SVG icon from a set of <path>/<line>/<polyline> specs so the
+// markup is built structurally (no innerHTML) and inherits currentColor.
+function buildIcon(shapes) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.4');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('class', 'h-5 w-5');
+  for (const shape of shapes) {
+    const el = document.createElementNS(SVG_NS, shape.tag);
+    for (const [attr, value] of Object.entries(shape.attrs)) {
+      el.setAttribute(attr, value);
+    }
+    svg.appendChild(el);
+  }
+  return svg;
+}
+
+const TOAST_ICONS = {
+  success: [{ tag: 'polyline', attrs: { points: '20 6 9 17 4 12' } }],
+  error: [
+    { tag: 'circle', attrs: { cx: '12', cy: '12', r: '10' } },
+    { tag: 'line', attrs: { x1: '12', y1: '8', x2: '12', y2: '12' } },
+    { tag: 'line', attrs: { x1: '12', y1: '16', x2: '12.01', y2: '16' } },
+  ],
+};
+
+const TOAST_STYLES = {
+  success:
+    'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-100',
+  error: 'bg-red-600 text-white',
+};
+
+function showToast(message, type = 'success') {
+  const node = els.toastTemplate.content.firstElementChild.cloneNode(true);
+  const iconWrap = node.querySelector('.toast-icon');
+  const messageEl = node.querySelector('.toast-message');
+
+  node.classList.add(...TOAST_STYLES[type].split(' '));
+  iconWrap.classList.add(type === 'error' ? 'text-white' : 'text-emerald-500');
+  iconWrap.appendChild(buildIcon(TOAST_ICONS[type] || TOAST_ICONS.success));
+  messageEl.textContent = message;
+
+  els.toasts.appendChild(node);
+
+  const remove = () => {
+    node.classList.remove('toast-enter');
+    node.classList.add('toast-leave');
+    setTimeout(() => node.remove(), 240);
+  };
+  setTimeout(remove, type === 'error' ? 4500 : 2500);
+}
 
 function showError(message) {
-  els.error.textContent = message;
-  els.error.classList.remove('hidden');
-  clearTimeout(errorTimer);
-  errorTimer = setTimeout(() => els.error.classList.add('hidden'), 4000);
+  showToast(message, 'error');
 }
+
+// --- UI helpers ------------------------------------------------------------
 
 function setLoading(isLoading) {
   els.loading.classList.toggle('hidden', !isLoading);
@@ -68,13 +129,26 @@ function updateCount() {
   els.count.textContent = `${remaining} item${remaining === 1 ? '' : 's'} left`;
 }
 
+function updateProgress() {
+  const total = todos.length;
+  const done = todos.filter((t) => t.completed).length;
+  els.progress.classList.toggle('hidden', total === 0);
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+  els.progressBar.style.width = `${percent}%`;
+  els.progressLabel.textContent = `${done} of ${total} done`;
+  els.progressPercent.textContent = `${percent}%`;
+}
+
 function updateFilterButtons() {
   els.filters.querySelectorAll('.filter-btn').forEach((btn) => {
     const isActive = btn.dataset.filter === filter;
     btn.classList.toggle('bg-white', isActive);
-    btn.classList.toggle('text-indigo-600', isActive);
+    btn.classList.toggle('text-accent-600', isActive);
     btn.classList.toggle('shadow-sm', isActive);
+    btn.classList.toggle('dark:bg-slate-700', isActive);
+    btn.classList.toggle('dark:text-accent-300', isActive);
     btn.classList.toggle('text-slate-500', !isActive);
+    btn.classList.toggle('dark:text-slate-400', !isActive);
   });
 }
 
@@ -92,6 +166,7 @@ function render() {
   }
 
   updateCount();
+  updateProgress();
   updateFilterButtons();
 }
 
@@ -108,7 +183,7 @@ function renderItem(todo) {
   checkbox.checked = todo.completed;
   text.textContent = todo.text;
   if (todo.completed) {
-    text.classList.add('line-through', 'text-slate-400');
+    text.classList.add('line-through', 'text-slate-400', 'dark:text-slate-500');
   }
 
   checkbox.addEventListener('change', () => toggleTodo(todo));
@@ -163,6 +238,7 @@ async function addTodo(textValue) {
     todos.unshift(todo);
     els.input.value = '';
     render();
+    showToast('Todo added.');
   } catch (err) {
     showError(err.message);
   }
@@ -197,6 +273,7 @@ async function commitEdit(todo, editInput) {
       body: JSON.stringify({ text: value }),
     });
     Object.assign(todo, updated);
+    showToast('Todo updated.');
   } catch (err) {
     showError(err.message);
   } finally {
@@ -211,11 +288,28 @@ async function deleteTodo(todo, node) {
     setTimeout(() => {
       todos = todos.filter((t) => t.id !== todo.id);
       render();
+      showToast('Todo deleted.');
     }, 180);
   } catch (err) {
     showError(err.message);
   }
 }
+
+// --- Dark mode -------------------------------------------------------------
+
+function applyTheme(theme) {
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  try {
+    localStorage.setItem('theme', theme);
+  } catch (_) {
+    /* ignore storage failures */
+  }
+}
+
+els.themeToggle.addEventListener('click', () => {
+  const isDark = document.documentElement.classList.contains('dark');
+  applyTheme(isDark ? 'light' : 'dark');
+});
 
 // --- Wiring ----------------------------------------------------------------
 

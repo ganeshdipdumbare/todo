@@ -2,34 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  /* Custom checkbox: a rounded box with an animated checkmark. */
+  .todo-checkbox {
+    @apply relative grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded-md border-2 border-slate-300 bg-white transition-colors duration-200 dark:border-slate-600 dark:bg-slate-800;
+  }
+  .todo-checkbox:checked {
+    @apply border-accent-500 bg-accent-500 dark:border-accent-500 dark:bg-accent-500;
+  }
+  .todo-checkbox:focus-visible {
+    @apply outline-none ring-2 ring-accent-300 ring-offset-1 dark:ring-offset-slate-900;
+  }
+  /* The check glyph, drawn with a mask so it inherits the box colour. */
+  .todo-checkbox::after {
+    content: '';
+    width: 0.7rem;
+    height: 0.7rem;
+    transform: scale(0);
+    background-color: #fff;
+    transition: transform 0.18s cubic-bezier(0.21, 1.02, 0.73, 1);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .todo-checkbox:checked::after {
+    transform: scale(1);
+  }
+}
+
 @layer utilities {
-  /* Smoothly fade + slide items as they enter/leave the list. */
+  /* Enter/leave animation helpers (keyframes live in tailwind.config.js). */
   .todo-enter {
-    animation: todo-enter 0.2s ease-out;
+    animation: todo-enter 0.24s ease-out;
   }
   .todo-leave {
     animation: todo-leave 0.2s ease-in forwards;
   }
-}
+  .toast-enter {
+    animation: toast-in 0.28s cubic-bezier(0.21, 1.02, 0.73, 1);
+  }
+  .toast-leave {
+    animation: toast-out 0.24s ease-in forwards;
+  }
 
-@keyframes todo-enter {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
+  /* Subtle radial mesh overlay layered on top of the base gradient. */
+  .bg-mesh {
+    background-image:
+      radial-gradient(at 15% 20%, rgba(99, 102, 241, 0.18) 0px, transparent 55%),
+      radial-gradient(at 85% 15%, rgba(56, 189, 248, 0.16) 0px, transparent 50%),
+      radial-gradient(at 75% 85%, rgba(168, 85, 247, 0.14) 0px, transparent 55%);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 
-@keyframes todo-leave {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(12px);
+  /* Animated width transition for the progress indicator. */
+  .progress-fill {
+    transition: width 0.4s cubic-bezier(0.65, 0, 0.35, 1);
   }
 }
