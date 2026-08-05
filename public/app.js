@@ -11,15 +11,20 @@ const els = {
   loading: document.getElementById('loading'),
   empty: document.getElementById('empty'),
   emptyText: document.getElementById('empty-text'),
-  error: document.getElementById('error'),
   count: document.getElementById('count'),
   filters: document.getElementById('filters'),
   template: document.getElementById('todo-template'),
+  toasts: document.getElementById('toasts'),
+  toastTemplate: document.getElementById('toast-template'),
+  progress: document.getElementById('progress'),
+  progressBar: document.getElementById('progress-bar'),
+  progressLabel: document.getElementById('progress-label'),
+  progressPercent: document.getElementById('progress-percent'),
+  themeToggle: document.getElementById('theme-toggle'),
 };
 
 let todos = [];
 let filter = 'all';
-let errorTimer = null;
 
 // --- API helpers -----------------------------------------------------------
 
@@ -40,11 +45,43 @@ async function request(url, options) {
 
 // --- UI helpers ------------------------------------------------------------
 
+const TOAST_STYLES = {
+  success: {
+    box: 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/80 dark:border-emerald-800 dark:text-emerald-200',
+    icon: 'text-emerald-500 dark:text-emerald-400',
+    path: '<path d="M20 6L9 17l-5-5"/>',
+  },
+  error: {
+    box: 'bg-red-50 border-red-200 text-red-800 dark:bg-red-950/80 dark:border-red-800 dark:text-red-200',
+    icon: 'text-red-500 dark:text-red-400',
+    path: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  },
+};
+
+function showToast(type, message) {
+  const style = TOAST_STYLES[type] || TOAST_STYLES.success;
+  const toast = els.toastTemplate.content.firstElementChild.cloneNode(true);
+
+  toast.classList.add(...style.box.split(' '));
+  toast.querySelector('.toast-message').textContent = message;
+
+  const icon = toast.querySelector('.toast-icon');
+  icon.classList.add(...style.icon.split(' '));
+  icon.innerHTML =
+    `<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${style.path}</svg>`;
+
+  els.toasts.appendChild(toast);
+
+  const dismiss = () => {
+    toast.classList.remove('animate-toast-in');
+    toast.classList.add('animate-toast-out');
+    toast.addEventListener('animationend', () => toast.remove(), { once: true });
+  };
+  setTimeout(dismiss, 3500);
+}
+
 function showError(message) {
-  els.error.textContent = message;
-  els.error.classList.remove('hidden');
-  clearTimeout(errorTimer);
-  errorTimer = setTimeout(() => els.error.classList.add('hidden'), 4000);
+  showToast('error', message);
 }
 
 function setLoading(isLoading) {
@@ -66,15 +103,30 @@ function visibleTodos() {
 function updateCount() {
   const remaining = todos.filter((t) => !t.completed).length;
   els.count.textContent = `${remaining} item${remaining === 1 ? '' : 's'} left`;
+  updateProgress();
+}
+
+function updateProgress() {
+  const total = todos.length;
+  const done = todos.filter((t) => t.completed).length;
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+
+  els.progress.classList.toggle('hidden', total === 0);
+  els.progressBar.style.width = `${percent}%`;
+  els.progressLabel.textContent = `${done} of ${total} done`;
+  els.progressPercent.textContent = `${percent}%`;
 }
 
 function updateFilterButtons() {
   els.filters.querySelectorAll('.filter-btn').forEach((btn) => {
     const isActive = btn.dataset.filter === filter;
     btn.classList.toggle('bg-white', isActive);
-    btn.classList.toggle('text-indigo-600', isActive);
+    btn.classList.toggle('text-accent-600', isActive);
     btn.classList.toggle('shadow-sm', isActive);
+    btn.classList.toggle('dark:bg-slate-700', isActive);
+    btn.classList.toggle('dark:text-accent-300', isActive);
     btn.classList.toggle('text-slate-500', !isActive);
+    btn.classList.toggle('dark:text-slate-400', !isActive);
   });
 }
 
@@ -100,6 +152,7 @@ function renderItem(todo) {
   node.dataset.id = todo.id;
 
   const checkbox = node.querySelector('.toggle');
+  const checkLabel = node.querySelector('.check-label');
   const text = node.querySelector('.text-content');
   const editInput = node.querySelector('.edit-input');
   const editBtn = node.querySelector('.edit-btn');
@@ -108,14 +161,14 @@ function renderItem(todo) {
   checkbox.checked = todo.completed;
   text.textContent = todo.text;
   if (todo.completed) {
-    text.classList.add('line-through', 'text-slate-400');
+    text.classList.add('line-through', 'text-slate-400', 'dark:text-slate-500');
   }
 
   checkbox.addEventListener('change', () => toggleTodo(todo));
   deleteBtn.addEventListener('click', () => deleteTodo(todo, node));
 
   // Editing: click the pencil or double-click the text.
-  const beginEdit = () => startEditing(todo, text, editInput, checkbox);
+  const beginEdit = () => startEditing(todo, text, editInput, checkLabel);
   editBtn.addEventListener('click', beginEdit);
   text.addEventListener('dblclick', beginEdit);
 
@@ -128,9 +181,9 @@ function renderItem(todo) {
   return node;
 }
 
-function startEditing(todo, text, editInput, checkbox) {
+function startEditing(todo, text, editInput, checkLabel) {
   text.classList.add('hidden');
-  checkbox.classList.add('invisible');
+  checkLabel.classList.add('invisible');
   editInput.value = todo.text;
   editInput.classList.remove('hidden');
   editInput.focus();
@@ -163,6 +216,7 @@ async function addTodo(textValue) {
     todos.unshift(todo);
     els.input.value = '';
     render();
+    showToast('success', 'Task added.');
   } catch (err) {
     showError(err.message);
   }
@@ -230,5 +284,19 @@ els.filters.addEventListener('click', (e) => {
   filter = btn.dataset.filter;
   render();
 });
+
+// Dark-mode toggle: flip the `dark` class on <html> and persist the choice.
+// The initial theme is applied by an inline script in index.html to avoid a
+// flash of the wrong color scheme before this file loads.
+if (els.themeToggle) {
+  els.themeToggle.addEventListener('click', () => {
+    const isDark = document.documentElement.classList.toggle('dark');
+    try {
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    } catch (_) {
+      /* ignore storage failures (e.g. private mode) */
+    }
+  });
+}
 
 loadTodos();
