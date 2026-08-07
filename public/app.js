@@ -3,6 +3,7 @@
 // Simple vanilla-JS frontend talking to the REST API in src/routes/todos.js.
 
 const API = '/api/todos';
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const els = {
   form: document.getElementById('add-form'),
@@ -11,15 +12,21 @@ const els = {
   loading: document.getElementById('loading'),
   empty: document.getElementById('empty'),
   emptyText: document.getElementById('empty-text'),
-  error: document.getElementById('error'),
   count: document.getElementById('count'),
   filters: document.getElementById('filters'),
   template: document.getElementById('todo-template'),
+  toastTemplate: document.getElementById('toast-template'),
+  toastContainer: document.getElementById('toast-container'),
+  themeToggle: document.getElementById('theme-toggle'),
+  progress: document.getElementById('progress'),
+  progressBar: document.getElementById('progress-bar'),
+  progressLabel: document.getElementById('progress-label'),
+  progressPercent: document.getElementById('progress-percent'),
+  progressTrack: document.getElementById('progress-track'),
 };
 
 let todos = [];
 let filter = 'all';
-let errorTimer = null;
 
 // --- API helpers -----------------------------------------------------------
 
@@ -38,14 +45,90 @@ async function request(url, options) {
   return res.status === 204 ? null : res.json();
 }
 
-// --- UI helpers ------------------------------------------------------------
+// --- Icon helpers (safe DOM construction, no innerHTML) --------------------
+
+// Icon path data keyed by name (Lucide-style stroke paths).
+const ICON_PATHS = {
+  success: ['M20 6 9 17l-5-5'],
+  error: ['M12 9v4', 'M12 17h.01', 'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'],
+};
+
+function makeIcon(name) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'h-5 w-5');
+  for (const d of ICON_PATHS[name] || []) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+
+// --- Theme -----------------------------------------------------------------
+
+function isDark() {
+  return document.documentElement.classList.contains('dark');
+}
+
+function setTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  try {
+    localStorage.setItem('theme', dark ? 'dark' : 'light');
+  } catch (_) {
+    /* ignore storage errors */
+  }
+}
+
+// --- Toasts ----------------------------------------------------------------
+
+const TOAST_STYLES = {
+  success:
+    'border-emerald-200 bg-emerald-50/90 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200',
+  error:
+    'border-red-200 bg-red-50/90 text-red-800 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200',
+};
+
+const TOAST_ICON_COLORS = {
+  success: 'text-emerald-500 dark:text-emerald-300',
+  error: 'text-red-500 dark:text-red-300',
+};
+
+function showToast(message, type = 'success') {
+  if (!els.toastTemplate || !els.toastContainer) return;
+
+  const toast = els.toastTemplate.content.firstElementChild.cloneNode(true);
+  const styles = TOAST_STYLES[type] || TOAST_STYLES.success;
+  styles.split(' ').forEach((cls) => toast.classList.add(cls));
+
+  const iconWrap = toast.querySelector('.toast-icon');
+  const iconColor = TOAST_ICON_COLORS[type] || TOAST_ICON_COLORS.success;
+  iconColor.split(' ').forEach((cls) => iconWrap.classList.add(cls));
+  iconWrap.appendChild(makeIcon(type === 'error' ? 'error' : 'success'));
+
+  toast.querySelector('.toast-message').textContent = message;
+  if (type === 'error') toast.setAttribute('role', 'alert');
+
+  els.toastContainer.appendChild(toast);
+
+  const remove = () => {
+    toast.classList.add('todo-leave');
+    setTimeout(() => toast.remove(), 200);
+  };
+  setTimeout(remove, type === 'error' ? 5000 : 3000);
+}
 
 function showError(message) {
-  els.error.textContent = message;
-  els.error.classList.remove('hidden');
-  clearTimeout(errorTimer);
-  errorTimer = setTimeout(() => els.error.classList.add('hidden'), 4000);
+  showToast(message, 'error');
 }
+
+// --- UI helpers ------------------------------------------------------------
 
 function setLoading(isLoading) {
   els.loading.classList.toggle('hidden', !isLoading);
@@ -64,17 +147,35 @@ function visibleTodos() {
 }
 
 function updateCount() {
-  const remaining = todos.filter((t) => !t.completed).length;
+  const total = todos.length;
+  const done = todos.filter((t) => t.completed).length;
+  const remaining = total - done;
+
   els.count.textContent = `${remaining} item${remaining === 1 ? '' : 's'} left`;
+
+  // Progress indicator: "N of M done" + a percentage bar.
+  if (total === 0) {
+    els.progress.classList.add('hidden');
+    return;
+  }
+  els.progress.classList.remove('hidden');
+  const percent = Math.round((done / total) * 100);
+  els.progressLabel.textContent = `${done} of ${total} done`;
+  els.progressPercent.textContent = `${percent}%`;
+  els.progressBar.style.width = `${percent}%`;
+  els.progressTrack.setAttribute('aria-valuenow', String(percent));
 }
 
 function updateFilterButtons() {
   els.filters.querySelectorAll('.filter-btn').forEach((btn) => {
     const isActive = btn.dataset.filter === filter;
     btn.classList.toggle('bg-white', isActive);
-    btn.classList.toggle('text-indigo-600', isActive);
+    btn.classList.toggle('text-brand-600', isActive);
     btn.classList.toggle('shadow-sm', isActive);
+    btn.classList.toggle('dark:bg-white/10', isActive);
+    btn.classList.toggle('dark:text-brand-300', isActive);
     btn.classList.toggle('text-slate-500', !isActive);
+    btn.classList.toggle('dark:text-slate-400', !isActive);
   });
 }
 
@@ -100,6 +201,7 @@ function renderItem(todo) {
   node.dataset.id = todo.id;
 
   const checkbox = node.querySelector('.toggle');
+  const checkIcon = node.querySelector('.check-icon');
   const text = node.querySelector('.text-content');
   const editInput = node.querySelector('.edit-input');
   const editBtn = node.querySelector('.edit-btn');
@@ -108,10 +210,18 @@ function renderItem(todo) {
   checkbox.checked = todo.completed;
   text.textContent = todo.text;
   if (todo.completed) {
-    text.classList.add('line-through', 'text-slate-400');
+    text.classList.add('line-through', 'text-slate-400', 'dark:text-slate-500');
   }
 
-  checkbox.addEventListener('change', () => toggleTodo(todo));
+  checkbox.addEventListener('change', () => {
+    if (checkbox.checked && checkIcon) {
+      checkIcon.classList.remove('check-pop');
+      // Force reflow so the animation replays on every check.
+      void checkIcon.offsetWidth;
+      checkIcon.classList.add('check-pop');
+    }
+    toggleTodo(todo);
+  });
   deleteBtn.addEventListener('click', () => deleteTodo(todo, node));
 
   // Editing: click the pencil or double-click the text.
@@ -130,7 +240,7 @@ function renderItem(todo) {
 
 function startEditing(todo, text, editInput, checkbox) {
   text.classList.add('hidden');
-  checkbox.classList.add('invisible');
+  checkbox.closest('label').classList.add('invisible');
   editInput.value = todo.text;
   editInput.classList.remove('hidden');
   editInput.focus();
@@ -163,6 +273,7 @@ async function addTodo(textValue) {
     todos.unshift(todo);
     els.input.value = '';
     render();
+    showToast('Todo added.');
   } catch (err) {
     showError(err.message);
   }
@@ -173,6 +284,7 @@ async function toggleTodo(todo) {
     const updated = await request(`${API}/${todo.id}/toggle`, { method: 'PATCH' });
     Object.assign(todo, updated);
     render();
+    showToast(todo.completed ? 'Todo completed.' : 'Todo reopened.');
   } catch (err) {
     showError(err.message);
   }
@@ -197,6 +309,7 @@ async function commitEdit(todo, editInput) {
       body: JSON.stringify({ text: value }),
     });
     Object.assign(todo, updated);
+    showToast('Todo updated.');
   } catch (err) {
     showError(err.message);
   } finally {
@@ -211,7 +324,8 @@ async function deleteTodo(todo, node) {
     setTimeout(() => {
       todos = todos.filter((t) => t.id !== todo.id);
       render();
-    }, 180);
+      showToast('Todo deleted.');
+    }, 200);
   } catch (err) {
     showError(err.message);
   }
@@ -230,5 +344,9 @@ els.filters.addEventListener('click', (e) => {
   filter = btn.dataset.filter;
   render();
 });
+
+if (els.themeToggle) {
+  els.themeToggle.addEventListener('click', () => setTheme(!isDark()));
+}
 
 loadTodos();
